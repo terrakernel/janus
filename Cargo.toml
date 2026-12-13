@@ -1,0 +1,56 @@
+[package]
+name = "janus"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+license = "MIT"
+authors = ["TERRAKERNEL. PTE. LTD"]
+repository = "https://github.com/terrakernel/janus"
+description = "A reverse proxy built only for Odoo: TLS 1.3 + post-quantum, works out of the box"
+keywords = ["odoo", "reverse-proxy", "tls", "post-quantum"]
+categories = ["network-programming", "web-programming::http-server"]
+publish = false
+
+[dependencies]
+anyhow = "1.0.105"
+arc-swap = "1.9.5"
+async-compression = { version = "0.4", features = ["tokio", "brotli", "gzip"] }
+brotli = { version = "9", default-features = false, features = ["std"] }
+bytes = "1.12.2"
+clap = { version = "4.6.10", features = ["derive", "env"] }
+flate2 = "1"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+http = "1.6.0"
+http-body-util = "0.1.5"
+hyper = { version = "1.13.1", features = ["server", "client", "http1", "http2"] }
+hyper-util = { version = "0.1.22", features = ["tokio", "server-auto", "server-graceful", "client-legacy", "http1", "http2"] }
+# Same features instant-acme already enables: nothing extra is compiled.
+hyper-rustls = { version = "0.27", default-features = false, features = ["aws-lc-rs", "http1", "native-tokio", "tls12"] }
+instant-acme = { version = "0.8.6", features = ["time", "x509-parser"] }
+nix = { version = "0.32", features = ["user", "process", "fs", "term"] }
+rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs", "pem"] }
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std", "tls12", "logging", "prefer-post-quantum"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+socket2 = "0.6.7"
+thiserror = "2.0.21"
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "net", "time", "signal", "sync", "fs", "io-util", "macros"] }
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["aws_lc_rs", "tls12", "logging"] }
+tokio-util = { version = "0.7.20", features = ["rt", "io"] }
+toml = "1.2.3"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json", "fmt"] }
+x509-parser = { version = "0.18", default-features = false }
+argon2 = "0.6.0"
+
+[lints.rust]
+unsafe_code = "deny"  # allowed only inside platform/, case by case
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+# panic stays "unwind": a panic in one connection task must not take down the proxy
+
+[target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
+core_affinity = "0.8.3"

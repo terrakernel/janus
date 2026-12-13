@@ -1,0 +1,51 @@
+#!/bin/sh
+#
+# FreeBSD rc.d script for Janus. Install:
+#   pw useradd janus -d /nonexistent -s /usr/sbin/nologin -c "Janus reverse proxy"
+#   install -m 0755 janus /usr/local/bin/janus
+#   install -m 0555 dist/janus.rc /usr/local/etc/rc.d/janus
+#   install -m 0644 dist/janus.newsyslog.conf /usr/local/etc/newsyslog.conf.d/janus.conf
+#   sysrc janus_enable=YES && service janus start
+# Reload the config: service janus reload. Check it: service janus configtest.
+#
+# Janus starts as root, binds ports 80/443, then switches to the `janus` user.
+#
+# PROVIDE: janus
+# REQUIRE: LOGIN NETWORKING
+# KEYWORD: shutdown
+#
+# janus_enable (bool):  YES to start Janus at boot. Default: NO
+# janus_config (path):  Default: /usr/local/etc/janus/janus.toml
+# janus_logfile (path): Event and access log output. Default: /var/log/janus.log
+# janus_flags (str):    Extra flags, e.g. "--user www".
+
+. /etc/rc.subr
+
+name=janus
+rcvar=janus_enable
+load_rc_config $name
+
+: ${janus_enable:=NO}
+: ${janus_config:=/usr/local/etc/janus/janus.toml}
+: ${janus_logfile:=/var/log/janus.log}
+
+# Janus's pid: `service janus reload|stop|status` signal Janus itself.
+pidfile=/var/run/${name}.pid
+# daemon(8)'s own pid: newsyslog signals this one (see janus.newsyslog.conf).
+daemon_pidfile=/var/run/${name}.daemon.pid
+procname=/usr/local/bin/janus
+# daemon(8) writes Janus's output to the log file (-o) and reopens it on SIGHUP to daemon
+# itself (-H), for newsyslog. SIGHUP to Janus reloads its config instead, so newsyslog
+# must signal daemon(8), not Janus.
+command=/usr/sbin/daemon
+command_args="-f -H -p ${pidfile} -P ${daemon_pidfile} -o ${janus_logfile} -t ${name} ${procname} --config ${janus_config} ${janus_flags}"
+
+extra_commands="reload configtest"
+configtest_cmd="${procname} check --config ${janus_config} ${janus_flags}"
+start_precmd="${procname} check --quiet --config ${janus_config} ${janus_flags}"
+# rc.subr's default reload sends SIGHUP to the pid in ${pidfile}: Janus itself.
+sig_reload=HUP
+# Janus drains connections for up to 30 s.
+sig_stop=TERM
+
+run_rc_command "$1"

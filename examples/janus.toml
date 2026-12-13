@@ -1,0 +1,81 @@
+# Example Janus config: two Odoo instances behind one Janus.
+# For a single site you don't need a file at all:
+#   janus --domain erp.example.com --odoo 127.0.0.1:8069
+
+[runtime]
+workers      = 4              # default "auto" = all available CPUs
+cpu_affinity = [0, 1, 2, 3]   # optional: pin Janus to these cores (Linux/FreeBSD)
+
+# [listen]                    # defaults shown
+# https = ["0.0.0.0:443", "[::]:443"]
+# http  = ["0.0.0.0:80", "[::]:80"]   # [] turns the HTTPS redirect off
+
+# state_dir = "/var/lib/janus"   # ACME account + certificates (default; /var/db/janus on FreeBSD)
+# user = "janus"                 # started as root: switch to this user after binding ports
+# group = "janus"                # default: the user's primary group
+
+[acme]                        # sites without cert/key get Let's Encrypt certificates
+email = "ops@example.com"     # optional
+# staging = true              # Let's Encrypt staging (untrusted test certificates)
+
+[cloudflare]                  # only matters behind Cloudflare; nothing to set otherwise
+# mode    = "auto"            # "auto": trust CF-Connecting-IP from Cloudflare's addresses
+#                             # "only": also refuse connections that don't come from Cloudflare
+#                             # "off":  never trust CF-* headers
+# refresh = true              # update Cloudflare's IP ranges daily (only once Cloudflare is seen)
+
+[throttle]                    # login throttling (on by default)
+allow_from = ["192.0.2.0/24"] # never throttled: office, monitoring, integrations
+# ip_failures    = 5          # failed logins per IP in 15 min before a block (1m, 5m, 15m, 1h)
+# login_failures = 10         # failed logins per account in 15 min before a lock
+# requests_per_minute = 6000  # per address, requests that reach Odoo (cache hits are free); 0 = off
+# max_concurrent = 32         # per address, requests inside Odoo at once (more wait in line); 0 = off
+# max_connections = 1000      # per address, open connections (not Cloudflare's); 0 = off
+# block_scanners = true       # block addresses probing for /.env, /wp-login.php, …
+# not_found_per_minute = 100  # …or asking for this many different paths Odoo answers 404 (0 = off)
+
+[cache]
+memory = "256MiB"             # static files + asset bundles (default); "0" turns it off
+
+[log]
+access        = "/var/log/janus/access.log"   # default "stdout"; "off" disables; or "syslog"
+access_format = "combined"                    # auto (default) | json | text | combined
+# events          = "syslog"                  # the event log: "stderr" (default) or "syslog"
+# syslog_facility = "daemon"                  # daemon (default) | user | local0 … local7
+# syslog_socket   = "/var/run/log"            # only if the daemon isn't at /dev/log, /var/run/log
+
+[tls]
+mode = "tls13"                # compat (default) | tls13 | pqc-only
+
+# Shared instance: one database per customer subdomain (Odoo dbfilter = ^%d$)
+[[site]]
+domain = ["*.erp.example.com"]
+odoo   = "10.0.0.5:8069"
+cert   = "/etc/janus/certs/erp.example.com.pem"   # wildcard: from files in v1 (e.g. Cloudflare Origin CA)
+key    = "/etc/janus/certs/erp.example.com.key"
+# cloudflare_origin_pulls = true  # Authenticated Origin Pulls: only Cloudflare's client certificate;
+#                                 # or the path of your own CA (proves it's your zone, not just Cloudflare)
+
+# Dedicated instance for one customer, on its own PostgreSQL
+[[site]]
+domain    = ["erp.bigcustomer.com"]
+odoo      = "10.0.0.6:8069"
+filestore = "/mnt/odoo-bigcustomer/filestore"   # for Odoo's x_sendfile = True: Janus sends the files
+# error_pages = "/etc/janus/pages/bigcustomer"  # your own 502.html, 503.html, maintenance.html, …
+timeout   = "10m"   # how long Odoo may take to answer [5m]; reports, exports, imports get at least 15m
+                    # (Odoo itself stops requests after limit_time_real: raise that in odoo.conf too)
+
+[site.admin_paths]
+allow_from = ["203.0.113.0/24"]
+
+[site.limits]
+max_body = "512MiB"
+
+[site.timeouts]       # per path prefix, overrides `timeout`; longest prefix wins
+"/report/" = "1h"     # very heavy PDF reports
+
+[dashboard]
+listen       = "127.0.0.1:8099"   # admin listener: /metrics, /health; "unix:/run/janus/admin.sock"; "off"
+# user          = "admin"
+# password_hash = "$argon2id$v=19$..."   # from `janus hash-password`
+# metrics_auth  = true                   # ask for the password on /metrics too

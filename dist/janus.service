@@ -1,0 +1,75 @@
+# systemd unit for Janus. Install:
+#   useradd --system --no-create-home --shell /usr/sbin/nologin janus
+#   install -m 0755 janus /usr/local/bin/janus
+#   install -d -m 0750 -g janus /etc/janus         # the config and any key files go here,
+#   install -m 0640 -g janus janus.toml /etc/janus/ # readable by root and the janus group
+#   install -m 0644 dist/janus.service /etc/systemd/system/janus.service
+#   systemctl daemon-reload && systemctl enable --now janus
+# Reload the config: systemctl reload janus. Overrides: systemctl edit janus.
+
+[Unit]
+Description=Janus, a reverse proxy for Odoo
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=janus
+Group=janus
+# Filestore downloads (Odoo with x_sendfile = True): Janus needs read access to the
+# filestore, e.g. through Odoo's group (and group-readable files: Odoo's umask).
+#SupplementaryGroups=odoo
+ExecStartPre=/usr/local/bin/janus check --quiet --config /etc/janus/janus.toml
+ExecStart=/usr/local/bin/janus --config /etc/janus/janus.toml
+ExecReload=/bin/kill -HUP $MAINPID
+# Janus drains connections for up to 30 s on SIGTERM.
+TimeoutStopSec=40
+Restart=on-failure
+RestartSec=2s
+LimitNOFILE=65536
+
+# Ports 80/443 without root.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+
+# /var/lib/janus (ACME account and certificates), /var/log/janus (if logging to a file).
+# /etc/janus is read-only (ProtectSystem=strict) and created by the install steps above, as
+# root:janus 0750: no ConfigurationDirectory=, which would want it 0755 and warn on every start.
+StateDirectory=janus
+StateDirectoryMode=0700
+# /run/janus, for `[dashboard] listen = "unix:/run/janus/admin.sock"` (/run is read-only
+# under ProtectSystem=strict).
+RuntimeDirectory=janus
+RuntimeDirectoryMode=0750
+LogsDirectory=janus
+LogsDirectoryMode=0750
+UMask=0077
+
+# Hardening.
+ProtectSystem=strict
+# If the filestore is under /home (source installs: ~odoo/.local/share/Odoo), use
+# ProtectHome=read-only instead.
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

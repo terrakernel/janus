@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Janus</title>
+<link rel="stylesheet" href="/assets/app.css">
+<script src="/assets/app.js" defer></script>
+</head>
+<body>
+<div class="viz-root">
+  <header class="top">
+    <div class="brand">
+      <h1>Janus</h1>
+      <span class="muted" id="version"></span>
+    </div>
+    <div class="live" id="live" role="status"><span class="dot" aria-hidden="true"></span><span id="live-text">Connecting…</span></div>
+  </header>
+
+  <div class="banner" id="banner" role="status" hidden></div>
+
+  <div class="filters" role="group" aria-label="Filters">
+    <div class="seg" role="radiogroup" aria-label="Time range">
+      <button type="button" role="radio" data-range="1h" aria-checked="true">Last hour</button>
+      <button type="button" role="radio" data-range="24h" aria-checked="false">Last 24 hours</button>
+    </div>
+    <label class="select">
+      <span class="muted">Site</span>
+      <select id="site"><option value="">All sites</option></select>
+    </label>
+  </div>
+
+  <main id="main">
+    <section class="kpis" aria-label="Last 5 minutes">
+      <div class="tile"><div class="label">Requests per second</div><div class="value" id="k-rps">–</div><div class="sub" id="k-rps-sub"></div></div>
+      <div class="tile"><div class="label">Server errors (5xx)</div><div class="value" id="k-err">–</div><div class="sub" id="k-err-sub"></div></div>
+      <div class="tile"><div class="label">Odoo response time, p95</div><div class="value" id="k-p95">–</div><div class="sub" id="k-p95-sub"></div></div>
+      <div class="tile"><div class="label">Served from cache</div><div class="value" id="k-cache">–</div><div class="sub" id="k-cache-sub"></div></div>
+      <div class="tile"><div class="label">Post-quantum TLS</div><div class="value" id="k-pqc">–</div><div class="sub" id="k-pqc-sub"></div></div>
+      <div class="tile"><div class="label">Open connections</div><div class="value" id="k-conn">–</div><div class="sub" id="k-conn-sub"></div></div>
+    </section>
+    <p class="note muted" id="kpi-note">Tiles: the last 5 minutes.</p>
+
+    <section class="charts">
+      <article class="card" id="c-rps">
+        <header><div><h2>Requests per second</h2><p class="muted">Everything Janus answered</p></div><button type="button" class="toggle" aria-pressed="false">Table</button></header>
+        <div class="plot"></div>
+      </article>
+      <article class="card" id="c-err">
+        <header><div><h2>Errors per second</h2><p class="muted">Client errors (4xx) and server errors (5xx)</p></div><button type="button" class="toggle" aria-pressed="false">Table</button></header>
+        <div class="plot"></div>
+      </article>
+      <article class="card" id="c-lat">
+        <header><div><h2>Odoo response time</h2><p class="muted">Until Odoo's answer starts, for requests that went to Odoo</p></div><button type="button" class="toggle" aria-pressed="false">Table</button></header>
+        <div class="plot"></div>
+      </article>
+      <article class="card" id="c-ref">
+        <header><div><h2>Refused by Janus</h2><p class="muted" id="c-ref-sub">Requests and connections, all sites</p></div><button type="button" class="toggle" aria-pressed="false">Table</button></header>
+        <div class="plot"></div>
+      </article>
+    </section>
+
+    <section class="card wide">
+      <header><div><h2>Sites</h2><p class="muted">Odoo is probed every 30 seconds; traffic figures are for the last 5 minutes</p></div></header>
+      <div class="scroll">
+        <table class="data" id="sites">
+          <thead><tr>
+            <th scope="col">Site</th><th scope="col">Odoo</th><th scope="col">Websocket port</th>
+            <th scope="col" class="num">Requests/s</th><th scope="col" class="num">5xx</th>
+            <th scope="col" class="num">Odoo p95</th><th scope="col" class="num">Cache</th>
+            <th scope="col" class="num">Websockets</th><th scope="col">Certificate</th><th scope="col">Maintenance</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card wide">
+      <header><div><h2>Recent events</h2><p class="muted" id="ev-sub">What Janus logged: blocks, Odoo going down or coming back, reloads, certificates</p></div></header>
+      <ol class="events" id="events"></ol>
+      <p class="muted empty" id="events-empty" hidden>Nothing logged yet.</p>
+    </section>
+
+    <section class="facts muted" id="facts"></section>
+  </main>
+  <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+</div>
+</body>
+</html>
